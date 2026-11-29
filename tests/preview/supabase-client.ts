@@ -24,7 +24,7 @@ const initial: Record<string, Row[]> = {
   credit_movements: [], saidas_rapidas: [], activation_products: [], activation_transactions: [], revenda_grupos: [],
 }
 
-let state: { tables: Record<string, Row[]>; enabled: boolean } | undefined
+let state: { tables: Record<string, Row[]>; enabled: boolean; categories?: unknown } | undefined
 function reviewState() {
   if (!state) {
     try { state = JSON.parse(localStorage.getItem('cashflow-review-state') || 'null') || undefined } catch { /* new review */ }
@@ -36,7 +36,7 @@ function persist() { localStorage.setItem('cashflow-review-state', JSON.stringif
 function user() {
   const ordinary = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('role') === 'user'
   return { id: ordinary ? 'review-user' : owner, email: ordinary ? 'user@example.test' : 'admin1@sunstech.com',
-    user_metadata: { cashflow_printing_3d: ordinary ? true : reviewState().enabled } }
+    user_metadata: { cashflow_printing_3d: ordinary ? true : reviewState().enabled, cashflow_printing_categories: reviewState().categories } }
 }
 
 class Query {
@@ -91,7 +91,9 @@ const client = {
       return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } }
     },
     updateUser: async ({ data }: { data: Row }) => {
-      reviewState().enabled = data.cashflow_printing_3d === true; persist()
+      if ('cashflow_printing_3d' in data) reviewState().enabled = data.cashflow_printing_3d === true
+      if ('cashflow_printing_categories' in data) reviewState().categories = data.cashflow_printing_categories
+      persist()
       for (const listener of listeners) listener('USER_UPDATED', { user: user() })
       return { data: { user: user() }, error: null }
     },

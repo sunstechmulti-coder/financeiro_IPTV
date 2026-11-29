@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 10.11.0
@@ -27,3 +29,35 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: synthetic-placeholder
+      - run: node tests/check-types-regression.mjs
+  paid-sale-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.11.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: npm install --ignore-scripts
+        working-directory: tests/ui
+      - name: Record the pinned browser-test lockfile
+        run: node -e 'console.log("UI_LOCKFILE_JSON="+JSON.stringify(require("./tests/ui/package-lock.json")))'
+      - run: node tests/ui/node_modules/playwright/cli.js install --with-deps chromium
+      - name: Prepare the isolated synthetic dashboard
+        run: |
+          node tests/preview/prepare.mjs "$GITHUB_WORKSPACE/../financeiro-3d-preview"
+          cp -al node_modules "$GITHUB_WORKSPACE/../financeiro-3d-preview/node_modules"
+      - run: npm test
+        working-directory: tests/ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: revisao-venda-paga-3d
+          path: |
+            tests/ui/screenshots
+            tests/ui/test-results
+          retention-days: 30

@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { printingPreference } from '@/lib/printing'
+import { printingCategoriesFromMetadata, validatePrintingCategories } from '@/lib/printing-sale'
+import type { PrintingCategories } from '@/lib/types'
 
 export function usePrintingFeature() {
   const supabase = useMemo(() => createClient(), [])
   const [isAdmin, setIsAdmin] = useState(false)
   const [enabled, setEnabled] = useState(false)
   const [ready, setReady] = useState(false)
+  const [categories, setCategories] = useState<PrintingCategories>(() => printingCategoriesFromMetadata(undefined))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
@@ -29,6 +32,7 @@ export function usePrintingFeature() {
           identity.current = user?.id ?? null
           setIsAdmin(false)
           setEnabled(false)
+          setCategories(printingCategoriesFromMetadata(undefined))
         }
         if (!user) { setReady(true); return }
         const { data: administrator, error: roleError } = await supabase.rpc('is_admin')
@@ -36,11 +40,13 @@ export function usePrintingFeature() {
         if (roleError) throw roleError
         setIsAdmin(administrator === true)
         setEnabled(administrator === true && printingPreference(user.user_metadata))
+        setCategories(printingCategoriesFromMetadata(user.user_metadata))
         setReady(true)
       } catch {
         if (!active || request !== revision) return
         setIsAdmin(false)
         setEnabled(false)
+          setCategories(printingCategoriesFromMetadata(undefined))
         setReady(true)
         setError('Não foi possível consultar a opção de impressão 3D. Atualize a página para tentar novamente.')
       }
@@ -53,6 +59,7 @@ export function usePrintingFeature() {
         identity.current = null
         setIsAdmin(false)
         setEnabled(false)
+          setCategories(printingCategoriesFromMetadata(undefined))
       } else {
         clearTimeout(timer)
         timer = setTimeout(() => { void load() }, 0)
@@ -61,8 +68,8 @@ export function usePrintingFeature() {
     return () => { active = false; revision++; clearTimeout(timer); subscription.unsubscribe() }
   }, [supabase])
 
-  async function setPrintingEnabled(next: boolean) {
-    if (!isAdmin || !ready || inFlight.current) return
+  async function savePreferences(patch: Record<string, unknown>): Promise<boolean> {
+    if (!isAdmin || !ready || inFlight.current) return false
     const expectedIdentity = identity.current
     inFlight.current = true
     setSaving(true)
@@ -74,20 +81,33 @@ export function usePrintingFeature() {
       if (authError || roleError || !auth.user || auth.user.id !== expectedIdentity || administrator !== true) {
         throw new Error('permission')
       }
-      // updateUser merges this preference with the account's existing metadata.
-      // No financial table, role, or historical transaction is updated.
-      const { data, error: saveError } = await supabase.auth.updateUser({
-        data: { cashflow_printing_3d: next },
-      })
-      if (saveError || !data.user) throw saveError || new Error('save_failed')
-      if (identity.current === expectedIdentity) setEnabled(next)
+      // Preferences only: role and financial data remain controlled by the existing database policies.
+      const { data, error: saveError } = await supabase.auth.updateUser({ data: patch })
+      if (saveError || !data.user || identity.current !== expectedIdentity) throw saveError || new Error('save_failed')
+      setEnabled(printingPreference(data.user.user_metadata))
+      setCategories(printingCategoriesFromMetadata(data.user.user_metadata))
+      return true
     } catch {
-      setError('Não foi possível salvar a preferência. A configuração anterior foi mantida.')
+      setError('Não foi possível salvar a configuração. Seus lançamentos não foram alterados.')
+      return false
     } finally {
       inFlight.current = false
       setSaving(false)
     }
   }
 
-  return { isAdmin, enabled, ready, saving, error, setPrintingEnabled }
+  async function setPrintingEnabled(next: boolean) {
+    await savePreferences({ cashflow_printing_3d: next })
+  }
+
+  async function setPrintingCategories(next: PrintingCategories) {
+    try {
+      return await savePreferences({ cashflow_printing_categories: validatePrintingCategories(next) })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Confira as categorias.')
+      return false
+    }
+  }
+
+  return { isAdmin, enabled, ready, saving, error, categories, setPrintingEnabled, setPrintingCategories }
 }

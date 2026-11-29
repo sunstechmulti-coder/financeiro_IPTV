@@ -14,11 +14,29 @@ export interface Transaction {
   printingDetails?: PrintingDetails | null
 }
 
+export interface PrintingSaleItem {
+  id: string
+  name: string
+  category?: string
+  quantity: number
+  unitPrice: number
+}
+
+export interface PrintingCategories {
+  income: string[]
+  expense: string[]
+}
+
 export interface PrintingDetails {
   customerName?: string
   productName?: string
   category?: string
   paymentMethod?: string
+  quoteNumber?: string
+  saleVersion?: 1
+  paymentStatus?: 'paid'
+  descriptionIsCustom?: boolean
+  items?: PrintingSaleItem[]
   [key: string]: unknown
 }
 

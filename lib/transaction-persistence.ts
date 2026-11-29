@@ -1,4 +1,5 @@
 import type { Transaction } from './types'
+import { printingSaleTotals } from './printing-sale'
 
 type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 
@@ -7,6 +8,14 @@ export function transactionWriteFields(transaction: TransactionInput, creating =
   if (transaction.activity === 'printing_3d' &&
       (transaction.serverId || Number(transaction.creditsDelta ?? 0) !== 0)) {
     throw new Error('Uma venda 3D não pode movimentar créditos de servidor.')
+  }
+
+  if (transaction.activity === 'printing_3d' && transaction.printingDetails?.saleVersion === 1) {
+    if (transaction.type !== 'income') throw new Error('Os itens de uma venda pertencem a uma entrada recebida.')
+    const totals = printingSaleTotals(transaction.printingDetails.items!)
+    if (!Number.isFinite(transaction.amount) || totals.totalCents < 1 || Math.abs(transaction.amount * 100 - totals.totalCents) > 0.00001) {
+      throw new Error('O total recebido deve corresponder à soma dos itens.')
+    }
   }
 
   const fields: Record<string, unknown> = {

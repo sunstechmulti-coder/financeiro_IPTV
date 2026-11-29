@@ -1,0 +1,143 @@
+import { test, expect } from '@playwright/test'
+import { mkdir } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+const shots = resolve('screenshots')
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T10:00:00Z'))
+  await mkdir(shots, { recursive: true })
+})
+async function enable(page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click()
+  await page.getByRole('tab', { name: 'Conta', exact: true }).click()
+  await page.getByRole('switch', { name: 'Impressão 3D', exact: true }).check()
+  await expect(page.getByRole('button', { name: 'Impressão 3D', exact: true })).toBeVisible()
+}
+async function openSale(page) {
+  await page.getByRole('button', { name: 'Impressão 3D', exact: true }).click()
+  await page.getByRole('button', { name: 'Novo lançamento 3D', exact: true }).click()
+  return page.getByRole('dialog')
+}
+async function item(dialog, number, name, quantity, price) {
+  await dialog.getByLabel('Peça / produto · item ' + number, { exact: true }).fill(name)
+  await dialog.getByLabel('Quantidade · item ' + number, { exact: true }).fill(String(quantity))
+  await dialog.getByLabel('Valor unitário (R$) · item ' + number, { exact: true }).fill(price)
+}
+async function fillExample(page, dialog) {
+  await dialog.getByLabel('Número do orçamento (opcional)').fill('CT-20261129-001')
+  await dialog.getByLabel('Cliente (opcional)').fill('Cliente fictício')
+  await item(dialog, 1, 'Mini Jesus', 10, '5,50')
+  await dialog.getByLabel('Categoria · item 1', { exact: true }).click()
+  await page.getByRole('option', { name: 'Religiosos', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Adicionar item', exact: true }).click()
+  await item(dialog, 2, 'Mini Maria', 2, '10,00')
+  await dialog.getByRole('button', { name: 'Adicionar item', exact: true }).click()
+  await item(dialog, 3, 'Mini Papai Noel', 2, '13,50')
+}
+async function save(dialog) {
+  await dialog.getByRole('button', { name: 'Salvar venda paga', exact: true }).click()
+  await expect(dialog).toBeHidden()
+}
+
+test('venda de três itens: R$102, 14 peças e uma única entrada, com orçamento editável', async ({ page }) => {
+  await enable(page)
+  const dialog = await openSale(page)
+  await fillExample(page, dialog)
+  await expect(dialog.getByTestId('sale-total')).toHaveText(/102,00/)
+  await expect(dialog.getByLabel('Pagamento', { exact: true })).toHaveValue('Pix')
+  await page.screenshot({ path: resolve(shots, 'venda-com-tres-itens.png'), fullPage: true })
+  await save(dialog)
+  await expect(page.getByText('Orçamento: CT-20261129-001', { exact: true })).toHaveCount(1)
+  await page.getByText('Ver 3 itens · 14 peças', { exact: true }).click()
+  await expect(page.getByText('10 × R$', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
+  await expect(page.getByText(/19\\.547,50/)).toBeVisible()
+  await page.getByRole('button', { name: 'Transações', exact: true }).click()
+  await page.getByPlaceholder('Buscar por descrição...').fill('CT-20261129-001')
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Editar', exact: true }).click()
+  await expect(page.getByLabel('Quantidade · item 1', { exact: true })).toHaveValue('10')
+  await expect(page.getByLabel('Número do orçamento (opcional)')).toHaveValue('CT-20261129-001')
+  await item(page.getByRole('dialog'), 3, 'Mini Papai Noel', 3, '13,50')
+  await expect(page.getByTestId('sale-total')).toHaveText(/115,50/)
+  await save(page.getByRole('dialog'))
+  await expect(page.getByRole('table').getByRole('row')).toHaveCount(2)
+})
+
+test('categorias do perfil são salvas sem desligar o módulo e não mudam categorias antigas', async ({ page }) => {
+  await enable(page)
+  const dialog = await openSale(page)
+  await fillExample(page, dialog)
+  await save(dialog)
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click()
+  await page.getByRole('tab', { name: 'Conta', exact: true }).click()
+  await page.getByLabel('Categoria de venda 1', { exact: true }).fill('Colecionáveis')
+  await page.getByRole('button', { name: 'Adicionar categoria de venda', exact: true }).click()
+  await page.getByLabel('Categoria de venda 9', { exact: true }).fill('Presentes personalizados')
+  await page.getByRole('button', { name: 'Salvar categorias', exact: true }).click()
+  await expect(page.getByText('Categorias salvas neste perfil.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('switch', { name: 'Impressão 3D', exact: true })).toBeChecked()
+  await page.screenshot({ path: resolve(shots, 'categorias-no-perfil.png'), fullPage: true })
+  await page.reload()
+  await page.getByRole('button', { name: 'Impressão 3D', exact: true }).click()
+  await page.getByRole('button', { name: /^Editar 10× Mini Jesus/ }).click()
+  await expect(page.getByLabel('Categoria · item 1', { exact: true })).toHaveText('Religiosos (categoria anterior)')
+  await page.getByLabel('Categoria · item 1', { exact: true }).click()
+  await expect(page.getByRole('option', { name: 'Presentes personalizados', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click()
+})
+
+test('registro 3D antigo abre sem reconstruir itens e mantém o valor ao adicionar o orçamento', async ({ page }) => {
+  await enable(page)
+  await page.getByRole('button', { name: 'Impressão 3D', exact: true }).click()
+  await page.getByRole('button', { name: 'Editar Chaveiros personalizados', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('Valor (R$)', { exact: true })).toHaveValue('180,00')
+  await expect(dialog.getByLabel('Quantidade · item 1', { exact: true })).toHaveCount(0)
+  await dialog.getByLabel('Número do orçamento (opcional)').fill('CT-ANTIGO-001')
+  await dialog.getByRole('button', { name: 'Salvar lançamento 3D', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('Orçamento: CT-ANTIGO-001', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Editar Chaveiros personalizados', exact: true }).click()
+  await expect(page.getByLabel('Valor (R$)', { exact: true })).toHaveValue('180,00')
+  await expect(page.getByRole('button', { name: 'Detalhar itens desta venda', exact: true })).toBeVisible()
+})
+
+test('falha de envio mantém todos os itens e orçamento sem acrescentar venda ao resumo', async ({ page }) => {
+  await enable(page)
+  await page.getByRole('checkbox', { name: 'Simular falha ao salvar' }).check()
+  const dialog = await openSale(page)
+  await fillExample(page, dialog)
+  await dialog.getByRole('button', { name: 'Salvar venda paga', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('o formulário foi mantido')
+  await expect(dialog.getByLabel('Quantidade · item 1', { exact: true })).toHaveValue('10')
+  await expect(dialog.getByLabel('Peça / produto · item 3', { exact: true })).toHaveValue('Mini Papai Noel')
+  await expect(dialog.getByLabel('Número do orçamento (opcional)')).toHaveValue('CT-20261129-001')
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click()
+  await expect(page.getByText('Orçamento: CT-20261129-001', { exact: true })).toHaveCount(0)
+})
+
+test('formulário móvel permite adicionar e remover itens sem ultrapassar a largura da tela', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await enable(page)
+  const dialog = await openSale(page)
+  await item(dialog, 1, 'Mini Jesus', 10, '5,50')
+  await dialog.getByRole('button', { name: 'Adicionar item', exact: true }).click()
+  await item(dialog, 2, 'Mini Maria', 2, '10,00')
+  await expect(dialog.getByTestId('sale-total')).toHaveText(/75,00/)
+  await dialog.getByRole('button', { name: 'Remover item 2', exact: true }).click()
+  await expect(dialog.getByTestId('sale-total')).toHaveText(/55,00/)
+  expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await page.screenshot({ path: resolve(shots, 'venda-no-celular.png'), fullPage: true })
+})
+
+test('usuário comum não recebe categorias ou formulário, mesmo com preferência forjada', async ({ page }) => {
+  await page.goto('/?role=user')
+  await page.getByRole('button', { name: 'Configurações', exact: true }).click()
+  await page.getByRole('tab', { name: 'Conta', exact: true }).click()
+  await expect(page.getByRole('switch', { name: 'Impressão 3D', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Impressão 3D', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Salvar categorias', exact: true })).toHaveCount(0)
+})

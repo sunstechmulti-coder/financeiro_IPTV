@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { AlertCircle, CalendarIcon, Zap } from 'lucide-react'
@@ -42,7 +42,7 @@ const QUANTIDADES = [1, 2, 3, 5, 10, 20, 30, 50, 100]
 interface TransactionDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSave: (transaction: Transaction) => void
+  onSave: (transaction: Transaction) => void | boolean | Promise<void | boolean>
   onSaveMultiple?: (transactions: Transaction[]) => void
   onAdjustCredits?: (serverId: string, delta: number) => Promise<boolean>
   transaction?: Transaction | null
@@ -78,6 +78,9 @@ export function TransactionDialog({
   // Manual form
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
+  const [manualSaving, setManualSaving] = useState(false)
+  const [manualSaveError, setManualSaveError] = useState('')
+  const manualSaveInFlight = useRef(false)
 
   // Entrada rápida
   const [servidorId, setServidorId] = useState('')
@@ -258,6 +261,7 @@ export function TransactionDialog({
   // ── Reset on open / transaction change ────────────────────────────────────
 
   useEffect(() => {
+    setManualSaveError('')
     if (transaction) {
       setDate(new Date(transaction.date + 'T00:00:00'))
       setType(transaction.type)
@@ -370,7 +374,7 @@ export function TransactionDialog({
   // ── Save ───────────────────────────────────────────────────────────────────
 
   const handleSave = async () => {
-    if (!date || !isValid) return
+    if (!date || !isValid || manualSaveInFlight.current) return
     const dateStr = format(date, 'yyyy-MM-dd')
     const now = new Date().toISOString()
 
@@ -515,6 +519,7 @@ export function TransactionDialog({
     // ── Manual ───────────────────────────────────────────────────────────────
     const numericAmount = parseFloat((amount || '0').replace(',', '.'))
     const tx: Transaction = {
+      ...transaction,
       id: transaction?.id || generateId(),
       date: dateStr,
       type,
@@ -523,13 +528,27 @@ export function TransactionDialog({
       createdAt: transaction?.createdAt || now,
     }
 
-    onSave(tx)
-    onOpenChange(false)
+    manualSaveInFlight.current = true
+    setManualSaving(true)
+    setManualSaveError('')
+    try {
+      const saved = await onSave(tx)
+      if (saved === false) {
+        setManualSaveError('Não foi possível salvar. Seus dados foram mantidos no formulário.')
+      } else {
+        onOpenChange(false)
+      }
+    } catch {
+      setManualSaveError('Não foi possível salvar. Seus dados foram mantidos no formulário.')
+    } finally {
+      manualSaveInFlight.current = false
+      setManualSaving(false)
+    }
   }
   // ── Render ──────────────────────────────────────────────────────────────────
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={next => { if (!manualSaveInFlight.current) onOpenChange(next) }}>
       <DialogContent className="sm:max-w-[520px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -1280,10 +1299,11 @@ export function TransactionDialog({
           </div>
         )}
 
+        {manualSaveError && <p role="alert" className="text-sm text-destructive">{manualSaveError}</p>}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={handleSave} disabled={!isValid}>
-            {transaction ? 'Salvar Alterações' : 'Adicionar'}
+          <Button variant="outline" disabled={manualSaving} onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button onClick={handleSave} disabled={!isValid || manualSaving}>
+            {manualSaving ? 'Salvando…' : transaction ? 'Salvar Alterações' : 'Adicionar'}
           </Button>
         </DialogFooter>
       </DialogContent>

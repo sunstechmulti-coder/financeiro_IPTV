@@ -16,11 +16,17 @@ import {
   Store,
   AlertTriangle,
   UserPlus,
+  Box,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SummaryCards } from '@/components/summary-cards'
 import { TransactionsTable } from '@/components/transactions-table'
 import { TransactionDialog } from '@/components/transaction-dialog'
+import { PrintingTransactionDialog } from '@/components/printing-transaction-dialog'
+import { PrintingOverview } from '@/components/printing/printing-overview'
+import { PrintingPage } from '@/components/printing/printing-page'
+import { PrintingFeatureSettings } from '@/components/config/printing-feature-settings'
+import { usePrintingFeature } from '@/hooks/use-printing-feature'
 import { RevenueHeatmap } from '@/components/revenue-heatmap'
 import { CreditsCard } from '@/components/credits-card'
 import { QuickEntry } from '@/components/quick-entry'
@@ -70,7 +76,7 @@ interface CashFlowDashboardProps {
   subscription?: Subscription | null
 }
 
-type Tab = 'dashboard' | 'clientes' | 'transacoes' | 'analytics' | 'configuracoes'
+type Tab = 'printing' | 'dashboard' | 'clientes' | 'transacoes' | 'analytics' | 'configuracoes'
 
 const BASE_TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -106,6 +112,7 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
   const [userEmail, setUserEmail] = useState<string | null>(null)
   const [userRole, setUserRole] = useState<UserRole>('user')
   const supabase = createClient()
+  const printing = usePrintingFeature()
 
   const today = new Date()
   const [selectedMonth, setSelectedMonth] = useState(today.getMonth())
@@ -127,10 +134,13 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
     (resellerAccessMode === 'user_only' || resellerStatus === 'grace')
 
   const tabs = useMemo(() => {
-    if (!isReseller) return BASE_TABS
-
-    return [BASE_TABS[0], RESELLER_TAB, ...BASE_TABS.slice(1)]
-  }, [isReseller])
+    const result = isReseller ? [BASE_TABS[0], RESELLER_TAB, ...BASE_TABS.slice(1)] : [...BASE_TABS]
+    if (printing.isAdmin && printing.enabled) {
+      result.splice(result.findIndex(tab => tab.id === 'analytics'), 0,
+        { id: 'printing', label: 'Impressão 3D', icon: Box })
+    }
+    return result
+  }, [isReseller, printing.isAdmin, printing.enabled])
 
   const getSubscriptionBadge = () => {
     if (!subscription) return null
@@ -372,10 +382,12 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
     addRevendaGrupo,
     updateRevendaGrupo,
     deleteRevendaGrupo,
-    refreshData,
   } = useSupabaseData()
 
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [printingDialogOpen, setPrintingDialogOpen] = useState(false)
+  const [printingTransaction, setPrintingTransaction] = useState<Transaction | null>(null)
+  const [printingSavePending, setPrintingSavePending] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('dashboard')
 
@@ -384,6 +396,35 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
       setActiveTab('dashboard')
     }
   }, [activeTab, isReseller])
+
+  useEffect(() => {
+    if (activeTab === 'printing' && (!printing.isAdmin || !printing.enabled)) {
+      setActiveTab('dashboard')
+    }
+  }, [activeTab, printing.isAdmin, printing.enabled])
+
+  const openPrintingDialog = (transaction: Transaction | null = null) => {
+    if (!printing.isAdmin || (!transaction && !printing.enabled)) return
+    if (transaction && transaction.activity !== 'printing_3d') return
+    setPrintingTransaction(transaction)
+    setPrintingDialogOpen(true)
+  }
+
+  const handleSavePrinting = async (transaction: Transaction): Promise<boolean> => {
+    if (!printing.isAdmin || (!printingTransaction && !printing.enabled)) return false
+    if (transaction.activity !== 'printing_3d' || transaction.serverId || transaction.creditsDelta) return false
+    setPrintingSavePending(true)
+    try {
+      const saved = printingTransaction
+        ? await updateTransaction(transaction)
+        : await addTransaction(transaction)
+      // The data hook updates the list only after Supabase confirms the write.
+      // Do not retry a confirmed write because a later refresh failed.
+      return Boolean(saved)
+    } finally {
+      setPrintingSavePending(false)
+    }
+  }
 
   const selectedMonthLabel = useMemo(() => {
     const monthName = new Date(selectedYear, selectedMonth, 1).toLocaleDateString(
@@ -471,14 +512,16 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
 
   const handleSaveTransaction = async (transaction: Transaction) => {
     if (editingTransaction) {
-      await updateTransaction(transaction)
+      const saved = await updateTransaction(transaction)
+      if (!saved) return false
     } else {
       const savedTransaction = await addTransaction(transaction)
+      if (!savedTransaction) return false
       await registerCreditMovementFromTransaction(savedTransaction)
     }
 
     setEditingTransaction(null)
-    await refreshData()
+    return true
   }
 
   const handleQuickEntrySaveTransaction = async (transaction: Transaction) => {
@@ -693,6 +736,11 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
                 balance={balance}
               />
 
+              {printing.isAdmin && printing.enabled && (
+                <PrintingOverview transactions={transactions} month={selectedMonth} year={selectedYear}
+                  onNew={() => openPrintingDialog()} onView={() => setActiveTab('printing')} />
+              )}
+
               <div className="flex flex-col gap-4 rounded-xl border border-blue-500/40 bg-blue-500/[0.06] p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-4">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-400 ring-1 ring-blue-500/30">
@@ -743,11 +791,19 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
 
           {activeTab === 'clientes' && isReseller && <ResellerClientsPanel />}
 
+          {activeTab === 'printing' && printing.isAdmin && printing.enabled && (
+            <PrintingPage transactions={transactions} month={selectedMonth} year={selectedYear}
+              monthLabel={selectedMonthLabel} onPreviousMonth={handlePreviousMonth} onNextMonth={handleNextMonth}
+              onNew={() => openPrintingDialog()} onEdit={openPrintingDialog}
+              onHistory={() => setActiveTab('transacoes')} />
+          )}
+
           {activeTab === 'transacoes' && (
             <TransactionsTable
               transactions={transactions}
               servidores={servidores}
               onEdit={(tx) => {
+                if (tx.activity === 'printing_3d') { openPrintingDialog(tx); return }
                 setEditingTransaction(tx)
                 setDialogOpen(true)
               }}
@@ -787,16 +843,26 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
               onUpdateRevendaGrupo={updateRevendaGrupo}
               onDeleteRevendaGrupo={deleteRevendaGrupo}
               isAdmin={isAdmin}
+              accountFeatures={printing.isAdmin ? (
+                <PrintingFeatureSettings enabled={printing.enabled}
+                  saving={printing.saving || printingSavePending} error={printing.error}
+                  onChange={printing.setPrintingEnabled} />
+              ) : undefined}
             />
           )}
         </div>
       </main>
 
       <footer className="border-t border-border/40 bg-background/80 px-4 py-4 pb-28 text-center text-[11px] leading-relaxed text-muted-foreground lg:pb-4">
-        <p>Versão 1.0.0</p>
+        <p>Versão 1.1.0</p>
         <p>© 2026 Cash Flow.</p>
         <p>Desenvolvido por Sun&apos;s Tech.</p>
       </footer>
+
+      {printing.isAdmin && (
+        <PrintingTransactionDialog open={printingDialogOpen} onOpenChange={setPrintingDialogOpen}
+          transaction={printingTransaction} onSave={handleSavePrinting} />
+      )}
 
       <TransactionDialog
         open={dialogOpen}

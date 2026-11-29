@@ -10,6 +10,16 @@ export interface Transaction {
   unitCostSnapshot?: number
   costSnapshot?: number
   profitSnapshot?: number
+  activity?: 'iptv' | 'printing_3d' | null
+  printingDetails?: PrintingDetails | null
+}
+
+export interface PrintingDetails {
+  customerName?: string
+  productName?: string
+  category?: string
+  paymentMethod?: string
+  [key: string]: unknown
 }
 
 export type SortDirection = 'asc' | 'desc'

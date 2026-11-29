@@ -21,7 +21,7 @@ try {
   const tsc = resolve(root, 'node_modules/typescript/bin/tsc')
   const run = directory => spawnSync(process.execPath, [tsc, '--project', resolve(directory, 'tsconfig.json'), '--noEmit', '--incremental', 'false', '--pretty', 'false'], { encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 })
   const before = run(baseline), after = run(root)
-  for (const result of [before, after]) if (result.error || result.status > 1) throw result.error || new Error(result.stderr || 'TypeScript could not run')
+  for (const result of [before, after]) if (result.error || result.signal || result.status === null || result.status > 2) throw result.error || new Error(result.stderr || 'TypeScript could not run')
   const diagnostics = output => {
     const counts = new Map()
     for (const line of output.split('\n')) {

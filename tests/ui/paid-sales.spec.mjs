@@ -52,7 +52,7 @@ test('venda de três itens: R$102, 14 peças e uma única entrada, com orçament
   await page.getByText('Ver 3 itens · 14 peças', { exact: true }).click()
   await expect(page.getByText('10 × R$', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Dashboard', exact: true }).click()
-  await expect(page.getByText(/19\\.547,50/)).toBeVisible()
+  await expect(page.getByText(/19\.547,50/)).toBeVisible()
   await page.getByRole('button', { name: 'Transações', exact: true }).click()
   await page.getByPlaceholder('Buscar por descrição...').fill('CT-20261129-001')
   await expect(page.getByRole('table').getByRole('row')).toHaveCount(2)

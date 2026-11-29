@@ -42,10 +42,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
         working-directory: tests/ui
-      - name: Record the pinned browser-test lockfile
-        run: node -e 'console.log("UI_LOCKFILE_JSON="+JSON.stringify(require("./tests/ui/package-lock.json")))'
       - run: node tests/ui/node_modules/playwright/cli.js install --with-deps chromium
       - name: Prepare the isolated synthetic dashboard
         run: |

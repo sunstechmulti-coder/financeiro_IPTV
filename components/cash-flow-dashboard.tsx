@@ -619,6 +619,7 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
                 key={id}
                 type="button"
                 onClick={() => setActiveTab(id)}
+                aria-label={label}
                 className={cn(
                   'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm transition-colors xl:px-3',
                   activeTab === id
@@ -654,6 +655,7 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
+                aria-label={label}
               className={cn(
                 'flex-1 flex items-center justify-center gap-1.5 px-3 py-2 text-sm transition-colors',
                 activeTab === id
@@ -846,7 +848,8 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
               accountFeatures={printing.isAdmin ? (
                 <PrintingFeatureSettings enabled={printing.enabled}
                   saving={printing.saving || printingSavePending} error={printing.error}
-                  onChange={printing.setPrintingEnabled} />
+                  onChange={printing.setPrintingEnabled} categories={printing.categories}
+                  onSaveCategories={printing.setPrintingCategories} />
               ) : undefined}
             />
           )}
@@ -861,7 +864,7 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
 
       {printing.isAdmin && (
         <PrintingTransactionDialog open={printingDialogOpen} onOpenChange={setPrintingDialogOpen}
-          transaction={printingTransaction} onSave={handleSavePrinting} />
+          transaction={printingTransaction} categories={printing.categories} onSave={handleSavePrinting} />
       )}
 
       <TransactionDialog

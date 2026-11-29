@@ -134,7 +134,7 @@ export function TransactionsTable({
         return false;
       if (filterDate && t.date !== filterDate) return false;
       const serverName = getTransactionServerName(t, servidores);
-      const searchText = `${t.description} ${serverName}`.toLowerCase();
+      const searchText = `${t.description} ${serverName} ${t.printingDetails?.quoteNumber || ""} ${t.printingDetails?.customerName || ""} ${t.printingDetails?.items?.map(item => item.name).join(" ") || ""}`.toLowerCase();
       if (search && !searchText.includes(search.toLowerCase())) return false;
       return true;
     })
@@ -320,6 +320,9 @@ export function TransactionsTable({
                         {transaction.activity === "printing_3d" && (
                           <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
                         )}
+                        {transaction.activity === "printing_3d" && transaction.printingDetails?.quoteNumber && (
+                          <span className="mt-1 block text-xs font-normal text-violet-400">Orçamento: {transaction.printingDetails.quoteNumber}</span>
+                        )}
                       </div>
 
                       <div className="mt-2">
@@ -496,6 +499,9 @@ export function TransactionsTable({
                         {transaction.description}
                         {transaction.activity === "printing_3d" && (
                           <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
+                        )}
+                        {transaction.activity === "printing_3d" && transaction.printingDetails?.quoteNumber && (
+                          <span className="mt-1 block text-xs font-normal text-violet-400">Orçamento: {transaction.printingDetails.quoteNumber}</span>
                         )}
                       </TableCell>
                       <TableCell

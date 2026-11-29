@@ -1,15 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import ts from 'typescript'
+import { loadTS } from './load-ts.mjs'
 
-function loadTS(path) {
-  const source = readFileSync(new URL(path, import.meta.url), 'utf8')
-  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText
-  const exports = {}
-  new Function('exports', compiled)(exports)
-  return exports
-}
 const { transactionWriteFields, mapTransactionFromDB } = loadTS('../lib/transaction-persistence.ts')
 const { printingRows, printingSummary, parsePrintingAmount, printingPreference } = loadTS('../lib/printing.ts')
 

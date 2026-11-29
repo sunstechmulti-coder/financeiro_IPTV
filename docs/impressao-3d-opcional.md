@@ -50,3 +50,31 @@ Esta alteração não exige nova migração nem atualização dos dados financei
 Publicar somente depois da validação do proprietário. Para ocultar a função,
 desativar a opção na conta; não restaurar um backup antigo sobre o banco atual.
 Um retorno de código deve manter os lançamentos existentes e as colunas do banco.
+
+## Vendas pagas com vários itens
+
+O formulário novo aceita número do orçamento, cliente, pagamento (Pix por padrão)
+e até 50 linhas com peça, categoria, quantidade inteira e valor unitário.
+O total é calculado em centavos e gravado em uma única transação. Não há contas a
+receber nem saldo de orçamento: o proprietário lança somente após o pagamento.
+
+As categorias de peças/vendas e despesas são configuráveis separadamente na
+conta do administrador. Guardam-se como preferência `cashflow_printing_categories`
+nos metadados da própria conta, sem usar esses metadados para autorização e sem
+substituir a preferência de ativação. As categorias salvas nos itens são cópias
+dos nomes da época da venda; renomear/remover opções não altera vendas antigas.
+
+Itens e orçamento usam o JSON `printing_details` existente, sem migração:
+`saleVersion: 1`, `paymentStatus: 'paid'`, `quoteNumber` e `items`.
+Os lançamentos anteriores sem itens continuam abrindo no formato original.
+Somente a ação explícita "Detalhar itens desta venda" inicia a composição,
+exigindo quantidade e preço para cada linha; não são inferidos consumos ou
+quantidades antigas.
+
+O ranking divide a receita pelos itens, sem repetir o valor da transação.
+Quando há vendas antigas sem quantidade do mesmo produto, o ranking avisa que
+a quantidade não foi registrada em todas as vendas. O histórico geral também
+permite buscar pelo número do orçamento, cliente e nome das peças.
+
+O catálogo de produtos, parâmetros de impressão e consumo de filamentos fica
+para uma etapa futura. Nenhum orçamento é criado automaticamente pelo formulário.

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "test:printing": "node --test tests/printing.test.mjs"
+    "test:printing": "node --test tests/printing*.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

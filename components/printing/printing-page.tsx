@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { SummaryCards } from '@/components/summary-cards'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { printingRows, printingSummary } from '@/lib/printing'
+import { printingProductRanking, printingSaleTotals, saleItems } from '@/lib/printing-sale'
 import type { Transaction } from '@/lib/types'
 
 interface Props {
@@ -30,12 +31,7 @@ export function PrintingPage({ transactions, month, year, monthLabel, onPrevious
     return { month: date.toLocaleDateString('pt-BR', { month: 'short', year: '2-digit' }),
       ...printingSummary(transactions, date.getMonth(), date.getFullYear()) }
   })
-  const productTotals = new Map<string, number>()
-  for (const row of rows.filter(row => row.type === 'income')) {
-    const name = row.printingDetails?.productName || row.description
-    productTotals.set(name, (productTotals.get(name) || 0) + Math.round(Number(row.amount) * 100))
-  }
-  const products = [...productTotals].sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const products = printingProductRanking(rows).slice(0, 5)
 
   return <div className="space-y-6">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -69,9 +65,10 @@ export function PrintingPage({ transactions, month, year, monthLabel, onPrevious
       </section>
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold">Peças mais vendidas</h2><p className="mt-1 text-sm text-muted-foreground">Por valor de venda no mês</p>
-        <div className="mt-6 space-y-5">{products.length ? products.map(([name, cents]) => <div key={name}>
+        <div className="mt-6 space-y-5">{products.length ? products.map(({ name, cents, quantity }) => <div key={name}>
           <div className="flex justify-between gap-3 text-sm"><span className="truncate">{name}</span><span className="shrink-0 text-violet-400">{formatCurrency(cents / 100)}</span></div>
-          <div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-violet-400" style={{ width: `${cents / products[0][1] * 100}%` }} /></div>
+          <p className="mt-1 text-sm text-muted-foreground">{quantity === null ? 'Quantidade não registrada em todas as vendas' : quantity + (quantity === 1 ? ' peça' : ' peças')}</p>
+          <div className="mt-2 h-1.5 rounded-full bg-muted"><div className="h-full rounded-full bg-violet-400" style={{ width: `${cents / products[0].cents * 100}%` }} /></div>
         </div>) : <p className="text-sm text-muted-foreground">Suas peças aparecerão aqui após o primeiro lançamento.</p>}</div>
         <div className="mt-6 border-t border-border pt-4"><p className="text-sm text-muted-foreground">Vendas no mês</p><p className="mt-1 text-2xl font-semibold">{summary.sales}</p></div>
       </section>
@@ -80,7 +77,16 @@ export function PrintingPage({ transactions, month, year, monthLabel, onPrevious
       <h2 className="flex items-center gap-2 font-semibold"><ReceiptText className="h-4 w-4 text-violet-400" />Lançamentos 3D do mês</h2>
       {rows.length ? <div className="mt-4 divide-y divide-border">{rows.map(row => <div key={row.id} className="flex items-center gap-3 py-4">
         <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{formatDate(row.date)}{row.printingDetails?.customerName ? ` · ${row.printingDetails.customerName}` : ''}</p></div>
+          <p className="mt-1 text-sm text-muted-foreground">{formatDate(row.date)}{row.printingDetails?.customerName ? ` · ${row.printingDetails.customerName}` : ''}</p>
+          {row.printingDetails?.quoteNumber && <p className="mt-1 text-sm text-violet-400">Orçamento: {row.printingDetails.quoteNumber}</p>}
+          {saleItems(row) && <details className="mt-3 rounded-lg border border-border p-3">
+            <summary className="cursor-pointer text-sm text-violet-400">Ver {saleItems(row)!.length} {saleItems(row)!.length === 1 ? 'item' : 'itens'} · {printingSaleTotals(saleItems(row)!).quantity} peças</summary>
+            <div className="mt-3 space-y-3">{saleItems(row)!.map(item => <div key={item.id} className="flex flex-wrap justify-between gap-2 text-sm">
+              <div><p className="font-medium">{item.name}</p><p className="text-muted-foreground">{item.quantity} × {formatCurrency(item.unitPrice)}{item.category ? ' · ' + item.category : ''}</p></div>
+              <span className="font-medium">{formatCurrency(Math.round(item.unitPrice * 100) * item.quantity / 100)}</span>
+            </div>)}</div>
+          </details>}
+        </div>
         <span className={`shrink-0 text-sm font-semibold ${row.type === 'income' ? 'text-income' : 'text-expense'}`}>{row.type === 'income' ? '+' : '−'}{formatCurrency(Number(row.amount))}</span>
         <Button size="icon" variant="ghost" aria-label={`Editar ${row.description}`} onClick={() => onEdit(row)}><Pencil className="h-4 w-4" /></Button>
       </div>)}</div> : <div className="py-12 text-center"><Box className="mx-auto mb-3 h-8 w-8 text-violet-400/60" />

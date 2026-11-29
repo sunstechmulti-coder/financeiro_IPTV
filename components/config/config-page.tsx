@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Settings, Server, LayoutList, ArrowDownCircle, Zap, UserCog, DollarSign, Users } from 'lucide-react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ServidoresList } from '@/components/config/servidores-list'
@@ -34,6 +35,7 @@ interface ConfigPageProps {
   onAddRevendaGrupo: (grupo: Omit<RevendaGrupo, 'id'>) => Promise<RevendaGrupo | null>
   onUpdateRevendaGrupo: (grupo: RevendaGrupo) => Promise<boolean>
   onDeleteRevendaGrupo: (id: string) => Promise<boolean>
+  accountFeatures?: ReactNode
   isAdmin?: boolean
 }
 
@@ -58,6 +60,7 @@ export function ConfigPage({
   onAddRevendaGrupo,
   onUpdateRevendaGrupo,
   onDeleteRevendaGrupo,
+  accountFeatures,
   isAdmin = false,
 }: ConfigPageProps) {
   return (
@@ -191,6 +194,7 @@ export function ConfigPage({
 
         <TabsContent value="conta" className="mt-6">
           <div className="space-y-4">
+            {accountFeatures}
             <WhatsappSettings />
             <ChangePassword />
           </div>

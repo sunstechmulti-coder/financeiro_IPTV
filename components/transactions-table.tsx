@@ -317,6 +317,9 @@ export function TransactionsTable({
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold">
                         {transaction.description}
+                        {transaction.activity === "printing_3d" && (
+                          <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
+                        )}
                       </div>
 
                       <div className="mt-2">
@@ -491,6 +494,9 @@ export function TransactionsTable({
                       </TableCell>
                       <TableCell className="max-w-[200px] truncate">
                         {transaction.description}
+                        {transaction.activity === "printing_3d" && (
+                          <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
+                        )}
                       </TableCell>
                       <TableCell
                         className={cn(

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { mapTransactionFromDB, transactionWriteFields } from '@/lib/transaction-persistence'
 import type {
   Transaction,
   Servidor,
@@ -194,18 +195,7 @@ export function useSupabaseData() {
 
     const { data, error } = await supabase
       .from('transactions')
-      .insert({
-        user_id: userId,
-        date: transaction.date,
-        type: transaction.type,
-        description: transaction.description,
-        amount: transaction.amount,
-        server_id: transaction.serverId || null,
-        credits_delta: transaction.creditsDelta || null,
-        unit_cost_snapshot: transaction.unitCostSnapshot ?? null,
-        cost_snapshot: transaction.costSnapshot ?? null,
-        profit_snapshot: transaction.profitSnapshot ?? null,
-      })
+      .insert({ user_id: userId, ...transactionWriteFields(transaction, true) })
       .select()
       .single()
 
@@ -221,17 +211,7 @@ export function useSupabaseData() {
 
     const { data, error } = await supabase
       .from('transactions')
-      .update({
-        date: transaction.date,
-        type: transaction.type,
-        description: transaction.description,
-        amount: transaction.amount,
-        server_id: transaction.serverId || null,
-        credits_delta: transaction.creditsDelta || null,
-        unit_cost_snapshot: transaction.unitCostSnapshot ?? null,
-        cost_snapshot: transaction.costSnapshot ?? null,
-        profit_snapshot: transaction.profitSnapshot ?? null,
-      })
+      .update(transactionWriteFields(transaction))
       .eq('id', transaction.id)
       .eq('user_id', userId)
       .select()
@@ -770,23 +750,6 @@ export function useSupabaseData() {
 }
 
 // ─── Mappers ─────────────────────────────────────────────────────────────────
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function mapTransactionFromDB(data: any): Transaction {
-  return {
-    id: data.id,
-    date: data.date,
-    type: data.type,
-    description: data.description,
-    amount: data.amount,
-    createdAt: data.created_at,
-    serverId: data.server_id,
-    creditsDelta: data.credits_delta,
-    unitCostSnapshot: data.unit_cost_snapshot,
-    costSnapshot: data.cost_snapshot,
-    profitSnapshot: data.profit_snapshot,
-  }
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mapServidorFromDB(data: any): Servidor {

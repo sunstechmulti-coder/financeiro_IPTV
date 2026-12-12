@@ -59,6 +59,7 @@ export function QuickEntry({
   const [expanded, setExpanded] = useState(false)
   const [selectedDate, setSelectedDate] = useState(() => getTodayISODate())
   const [codigoInput, setCodigoInput] = useState('')
+  const [customerName, setCustomerName] = useState('')
   const [valorOverride, setValorOverride] = useState('')
   const [matchedPlano, setMatchedPlano] = useState<PlanoEntrada | null>(null)
   const [suggestions, setSuggestions] = useState<PlanoEntrada[]>([])
@@ -87,8 +88,6 @@ export function QuickEntry({
 
   const refocusForNextEntry = useCallback(() => {
     focusCodeInput(0)
-    focusCodeInput(50)
-    focusCodeInput(250)
   }, [focusCodeInput])
 
   const getServidor = useCallback((id: string) => servidores.find(s => s.id === id), [servidores])
@@ -184,6 +183,7 @@ export function QuickEntry({
   const canSave = Boolean(matchedPlano && selectedDate && valorFinal > 0 && saldoRestante >= 0)
 
   const resetEntryFields = () => {
+    setCustomerName('')
     setCodigoInput('')
     setMatchedPlano(null)
     setValorOverride('')
@@ -217,6 +217,7 @@ export function QuickEntry({
         date: dateToSave,
         type: 'income',
         description: planoToSave.descricao,
+        customerName: customerName.trim() || undefined,
         amount: valorToSave,
         createdAt: now,
         serverId: planoToSave.servidorId,
@@ -271,7 +272,6 @@ export function QuickEntry({
 
       window.setTimeout(() => {
         setFeedbackMsg('')
-        refocusForNextEntry()
       }, 900)
     } catch {
       setFeedbackMsg('Erro ao salvar')
@@ -366,7 +366,7 @@ export function QuickEntry({
       {/* Input area */}
       <div className="px-3 sm:px-4 py-3 space-y-3">
         {/* Code input row */}
-        <div className="flex items-end gap-2 sm:gap-3">
+        <div className="flex flex-wrap items-end gap-2 sm:gap-3">
           <div className="relative flex-1 sm:flex-none sm:w-[200px]">
             <label className="text-xs text-muted-foreground mb-1 block">Código</label>
 
@@ -393,6 +393,7 @@ export function QuickEntry({
             {codigoInput && (
               <button
                 type="button"
+                tabIndex={-1}
                 onClick={handleClear}
                 className="absolute right-2 top-[calc(50%+8px)] -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Limpar código"
@@ -437,7 +438,44 @@ export function QuickEntry({
             )}
           </div>
 
-          {/* Mobile: show confirm button next to code when matched */}
+          {matchedPlano && servidor && (
+            <>
+              <div className="w-[120px] sm:w-44">
+                <label className="text-xs text-muted-foreground mb-1 block">Valor (R$)</label>
+                <div className="relative">
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
+                    R$
+                  </span>
+                  <Input
+                    className="pl-8 font-mono text-sm"
+                    inputMode="decimal"
+                    aria-label="Valor (R$)"
+                    onFocus={(event) => event.currentTarget.select()}
+                    value={valorOverride}
+                    onChange={(e) => setValorOverride(e.target.value.replace(/[^\d,\.]/g, ''))}
+                    onKeyDown={handleKeyDown}
+                    disabled={saving}
+                    data-testid="quick-entry-value"
+                  />
+                </div>
+              </div>
+
+
+              <div className="basis-full sm:basis-0 sm:flex-1 min-w-0">
+                <label htmlFor="express-customer" className="text-xs text-muted-foreground mb-1 block">
+                  Nome do cliente (opcional)
+                </label>
+                <Input
+                  id="express-customer"
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                  onKeyDown={handleKeyDown}
+                  autoComplete="off"
+                  disabled={saving}
+                />
+              </div>
+            </>
+          )}
           {matchedPlano && servidor && (
             <div className="sm:hidden shrink-0">
               <label className="text-xs text-muted-foreground mb-1 block opacity-0">.</label>
@@ -477,23 +515,6 @@ export function QuickEntry({
                   )}>
                     {saldoAtual}cr
                   </span>
-                </div>
-              </div>
-
-              <div className="shrink-0 w-[120px]">
-                <label className="text-xs text-muted-foreground mb-1 block">Valor (R$)</label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                    R$
-                  </span>
-                  <Input
-                    className="pl-8 font-mono text-sm"
-                    value={valorOverride}
-                    onChange={(e) => setValorOverride(e.target.value.replace(/[^\d,\.]/g, ''))}
-                    onKeyDown={handleKeyDown}
-                    disabled={saving}
-                    data-testid="quick-entry-value"
-                  />
                 </div>
               </div>
 
@@ -537,23 +558,7 @@ export function QuickEntry({
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="text-xs text-muted-foreground mb-1 block">Valor (R$)</label>
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">
-                      R$
-                    </span>
-                    <Input
-                      className="pl-8 font-mono text-sm"
-                      value={valorOverride}
-                      onChange={(e) => setValorOverride(e.target.value.replace(/[^\d,\.]/g, ''))}
-                      onKeyDown={handleKeyDown}
-                      disabled={saving}
-                      data-testid="quick-entry-value-mobile"
-                    />
-                  </div>
-                </div>
+              <div className="grid gap-2">
 
                 <div>
                   <label className="text-xs text-muted-foreground mb-1 block">Lucro</label>

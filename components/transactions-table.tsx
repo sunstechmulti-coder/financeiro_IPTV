@@ -134,7 +134,7 @@ export function TransactionsTable({
         return false;
       if (filterDate && t.date !== filterDate) return false;
       const serverName = getTransactionServerName(t, servidores);
-      const searchText = `${t.description} ${serverName} ${t.printingDetails?.quoteNumber || ""} ${t.printingDetails?.customerName || ""} ${t.printingDetails?.items?.map(item => item.name).join(" ") || ""}`.toLowerCase();
+      const searchText = `${t.description} ${t.customerName || ""} ${serverName} ${t.printingDetails?.quoteNumber || ""} ${t.printingDetails?.customerName || ""} ${t.printingDetails?.items?.map(item => item.name).join(" ") || ""}`.toLowerCase();
       if (search && !searchText.includes(search.toLowerCase())) return false;
       return true;
     })
@@ -317,6 +317,11 @@ export function TransactionsTable({
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold">
                         {transaction.description}
+                        {transaction.customerName && (
+                          <span className="block truncate text-xs font-normal text-muted-foreground" title={transaction.customerName}>
+                            {transaction.customerName}
+                          </span>
+                        )}
                         {transaction.activity === "printing_3d" && (
                           <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
                         )}
@@ -497,6 +502,11 @@ export function TransactionsTable({
                       </TableCell>
                       <TableCell className="max-w-[200px] truncate">
                         {transaction.description}
+                        {transaction.customerName && (
+                          <span className="block truncate text-xs font-normal text-muted-foreground" title={transaction.customerName}>
+                            {transaction.customerName}
+                          </span>
+                        )}
                         {transaction.activity === "printing_3d" && (
                           <span className="ml-2 inline-flex rounded bg-violet-500/15 px-1.5 py-0.5 text-xs font-medium text-violet-400">3D</span>
                         )}

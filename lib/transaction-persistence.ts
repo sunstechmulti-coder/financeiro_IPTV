@@ -38,6 +38,9 @@ export function transactionWriteFields(transaction: TransactionInput, creating =
   if (creating) fields.activity = transaction.activity ?? 'iptv'
   else if (transaction.activity !== undefined) fields.activity = transaction.activity
 
+  if (transaction.customerName !== undefined) {
+    fields.customer_name = transaction.customerName.trim() || null
+  }
   if (transaction.printingDetails !== undefined) {
     fields.printing_details = transaction.printingDetails
   }
@@ -50,6 +53,7 @@ export function mapTransactionFromDB(data: Record<string, any>): Transaction {
     date: data.date,
     type: data.type,
     description: data.description,
+    customerName: data.customer_name ?? undefined,
     amount: data.amount,
     createdAt: data.created_at,
     serverId: data.server_id,

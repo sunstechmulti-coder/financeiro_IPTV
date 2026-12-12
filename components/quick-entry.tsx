@@ -12,7 +12,13 @@ import { generateId } from '@/lib/storage'
 
 type SaveTransactionResult = Transaction | null | undefined | void
 
+function normalizeName(name = '') {
+  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
+}
+
 interface QuickEntryProps {
+  transactions: Transaction[]
+  customerNames: string[]
   planos: PlanoEntrada[]
   servidores: Servidor[]
   onSave: (transaction: Transaction) => Promise<SaveTransactionResult>
@@ -50,6 +56,8 @@ function getSavedTransactionId(savedTransaction: SaveTransactionResult, fallback
 }
 
 export function QuickEntry({
+  transactions,
+  customerNames,
   planos,
   servidores,
   onSave,
@@ -206,6 +214,21 @@ export function QuickEntry({
     const lucroToSave = lucro
     const dateToSave = selectedDate || getTodayISODate()
 
+    const name = normalizeName(customerName)
+    const duplicate = name && transactions.some((entry) => {
+      if (entry.type !== 'income' || entry.activity === 'printing_3d' || entry.date !== dateToSave) return false
+      if (normalizeName(entry.customerName) !== name || Math.round(entry.amount * 100) !== Math.round(valorToSave * 100)) return false
+
+      // Older entries only stored the description and server.
+      return entry.expressPlanCode
+        ? entry.expressPlanCode === planoToSave.codigo
+        : entry.serverId === planoToSave.servidorId && entry.description === planoToSave.descricao
+    })
+    if (duplicate) {
+      const summary = [customerName.trim(), planoToSave.codigo, formatCurrency(valorToSave), dateToSave.split('-').reverse().join('/')].join(' · ')
+      if (!window.confirm(`Possível lançamento duplicado\n${summary}\n\nDeseja lançar novamente?`)) return
+    }
+
     setSaving(true)
     setFeedbackMsg('')
 
@@ -217,6 +240,7 @@ export function QuickEntry({
         date: dateToSave,
         type: 'income',
         description: planoToSave.descricao,
+        expressPlanCode: planoToSave.codigo,
         customerName: customerName.trim() || undefined,
         amount: valorToSave,
         createdAt: now,
@@ -467,12 +491,16 @@ export function QuickEntry({
                 </label>
                 <Input
                   id="express-customer"
+                  list="express-customer-names"
                   value={customerName}
                   onChange={(event) => setCustomerName(event.target.value)}
                   onKeyDown={handleKeyDown}
                   autoComplete="off"
                   disabled={saving}
                 />
+                <datalist id="express-customer-names">
+                  {customerNames.map((name) => <option key={name} value={name} />)}
+                </datalist>
               </div>
             </>
           )}

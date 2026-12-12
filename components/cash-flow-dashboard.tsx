@@ -526,7 +526,9 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
 
   const handleQuickEntrySaveTransaction = async (transaction: Transaction) => {
     const savedTransaction = await addTransaction(transaction)
+    if (!savedTransaction) throw new Error('Falha ao salvar o lançamento')
     await registerCreditMovementFromTransaction(savedTransaction)
+    return savedTransaction
   }
 
   const handleDeleteTransaction = async (id: string) => {

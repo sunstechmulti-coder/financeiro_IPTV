@@ -209,9 +209,18 @@ export function useSupabaseData() {
   const updateTransaction = async (transaction: Transaction): Promise<Transaction | null> => {
     if (!userId) return null
 
+    const original = transactions.find((entry) => entry.id === transaction.id)
+    const nameOnly = original && transaction.customerName !== undefined &&
+      transaction.customerName !== (original.customerName ?? '') &&
+      transaction.date === original.date && transaction.type === original.type &&
+      transaction.amount === original.amount && transaction.description === original.description
+    const fields = nameOnly
+      ? { customer_name: transaction.customerName?.trim() || null }
+      : transactionWriteFields(transaction)
+
     const { data, error } = await supabase
       .from('transactions')
-      .update(transactionWriteFields(transaction))
+      .update(fields)
       .eq('id', transaction.id)
       .eq('user_id', userId)
       .select()

@@ -426,6 +426,17 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
     }
   }
 
+  const customerNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const entry of transactions) {
+      const name = entry.customerName?.trim().replace(/\s+/g, ' ')
+      if (!name || entry.activity === 'printing_3d' || entry.type !== 'income') continue
+      const key = name.toLocaleLowerCase('pt-BR')
+      if (!names.has(key)) names.set(key, name)
+    }
+    return Array.from(names.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [transactions])
+
   const selectedMonthLabel = useMemo(() => {
     const monthName = new Date(selectedYear, selectedMonth, 1).toLocaleDateString(
       'pt-BR',
@@ -700,6 +711,8 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
           {activeTab === 'dashboard' && (
             <>
               <QuickEntry
+                transactions={transactions}
+                customerNames={customerNames}
                 planos={planos}
                 servidores={servidores}
                 onSave={handleQuickEntrySaveTransaction}
@@ -870,6 +883,7 @@ export function CashFlowDashboard({ subscription }: CashFlowDashboardProps) {
       )}
 
       <TransactionDialog
+            customerNames={customerNames}
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         transaction={editingTransaction}

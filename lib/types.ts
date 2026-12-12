@@ -3,6 +3,7 @@ export interface Transaction {
   date: string
   type: 'income' | 'expense'
   description: string
+  customerName?: string
   amount: number
   createdAt: string
   serverId?: string

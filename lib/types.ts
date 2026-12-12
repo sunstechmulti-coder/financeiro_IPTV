@@ -4,6 +4,7 @@ export interface Transaction {
   type: 'income' | 'expense'
   description: string
   customerName?: string
+  expressPlanCode?: string
   amount: number
   createdAt: string
   serverId?: string

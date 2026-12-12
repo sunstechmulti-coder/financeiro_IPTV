@@ -40,6 +40,7 @@ import { getSalePrice } from '@/lib/activation-storage'
 const QUANTIDADES = [1, 2, 3, 5, 10, 20, 30, 50, 100]
 
 interface TransactionDialogProps {
+  customerNames: string[]
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (transaction: Transaction) => void | boolean | Promise<void | boolean>
@@ -54,6 +55,7 @@ interface TransactionDialogProps {
 }
 
 export function TransactionDialog({
+  customerNames,
   open,
   onOpenChange,
   onSave,
@@ -76,6 +78,7 @@ export function TransactionDialog({
   const [type, setType] = useState<'income' | 'expense'>('income')
 
   // Manual form
+  const [customerName, setCustomerName] = useState('')
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
   const [manualSaving, setManualSaving] = useState(false)
@@ -262,6 +265,7 @@ export function TransactionDialog({
 
   useEffect(() => {
     setManualSaveError('')
+    setCustomerName(transaction?.customerName ?? '')
     if (transaction) {
       setDate(new Date(transaction.date + 'T00:00:00'))
       setType(transaction.type)
@@ -524,6 +528,7 @@ export function TransactionDialog({
       date: dateStr,
       type,
       description: description.trim(),
+      ...(transaction?.type === 'income' && { customerName: customerName.trim() }),
       amount: numericAmount,
       createdAt: transaction?.createdAt || now,
     }
@@ -1254,6 +1259,21 @@ export function TransactionDialog({
           </Tabs>
         ) : (
           <div className="space-y-4 mt-2">
+            {transaction?.type === 'income' && (
+              <div className="grid gap-2">
+                <Label htmlFor="edit-customer">Nome do cliente (opcional)</Label>
+                <Input
+                  id="edit-customer"
+                  list="edit-customer-names"
+                  autoComplete="off"
+                  value={customerName}
+                  onChange={(event) => setCustomerName(event.target.value)}
+                />
+                <datalist id="edit-customer-names">
+                  {customerNames.map((name) => <option key={name} value={name} />)}
+                </datalist>
+              </div>
+            )}
             <div className="grid gap-2">
               <Label>Tipo</Label>
               <Select value={type} onValueChange={(v) => setType(v as 'income' | 'expense')}>
